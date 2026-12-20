@@ -6,12 +6,13 @@
   "account_id": "9958b8f629284b0129b7194e7e454527",
   "assets": {
     "directory": "./public",
+    "html_handling": "none",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": true,
   },
   "kv_namespaces": [
-    { "binding": "PERMOHONAN", "id": "33cb8a3881fb4bce9b5b127e5270d368" }
+    { "binding": "PERMOHONAN", "id": "33cb8a3881fb4bce9b5b127e5270d368" },
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
 }
