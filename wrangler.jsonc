@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "idengar",
+  "build": { "command": "node vendor.mjs" },
   "main": "src/worker.js",
   "compatibility_date": "2025-10-01",
   "account_id": "9958b8f629284b0129b7194e7e454527",

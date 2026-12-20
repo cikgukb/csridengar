@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ms">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Panel pentadbir | iDengar</title>
+    <link rel="icon" href="/assets/img/idengar-logo.png" />
+    <link rel="stylesheet" href="/assets/vendor/quill.css" />
+    <link rel="stylesheet" href="/assets/css/panel.css" />
+    <script defer src="/assets/vendor/quill.js"></script>
+    <script defer src="/assets/vendor/fflate.js"></script>
+    <script type="module" src="/assets/js/panel.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap flex">
+        <a class="brand" href="/"
+          ><img src="/assets/img/idengar-logo.png" alt="" />iDengar</a
+        ><span class="label">Pentadbir</span
+        ><a class="right" href="/" target="_blank" rel="noopener"
+          >Lihat laman ↗</a
+        ><button id="exit" hidden>Log keluar</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <form id="login" method="post" class="box" hidden>
+        <div class="wave" aria-hidden="true">▂▅▇▃▆▂</div>
+        <h1>Log masuk</h1>
+        <p>Urus artikel dan pertanyaan iDengar.</p>
+        <label
+          >Nama pengguna<input
+            name="user"
+            required
+            autocomplete="username" /></label
+        ><label
+          >Kata laluan<input
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            maxlength="128" /></label
+        ><button class="primary">Log masuk →</button>
+      </form>
+      <div id="desk" hidden>
+        <nav>
+          <button data-tab="posts">Artikel</button
+          ><button data-tab="inbox">Pertanyaan</button
+          ><button data-tab="settings">Tetapan</button>
+        </nav>
+        <section id="posts">
+          <div class="flex title">
+            <h1>Artikel</h1>
+            <button class="primary right" id="add">＋ Artikel baharu</button>
+          </div>
+          <div id="stats"></div>
+          <div class="flex filters">
+            <input
+              id="search"
+              type="search"
+              placeholder="Cari tajuk atau topik"
+              aria-label="Cari artikel"
+            /><select id="filter" aria-label="Status artikel">
+              <option value="">Semua status</option>
+              <option>Terbit</option>
+              <option>Draf</option>
+              <option>Suntingan draf</option>
+            </select>
+          </div>
+          <div id="entries"></div>
+        </section>
+        <section id="compose" hidden>
+          <div class="flex title">
+            <button id="back">← Artikel</button><strong id="state"></strong
+            ><button class="right" id="preview">Pratonton</button
+            ><button id="save">Simpan draf</button
+            ><button class="primary" id="publish">Terbitkan</button>
+          </div>
+          <div class="cols">
+            <div class="box">
+              <label
+                >Tajuk artikel<input
+                  id="title"
+                  maxlength="140"
+                  placeholder="Tulis tajuk di sini"
+              /></label>
+              <label
+                >Topik<input
+                  id="topic"
+                  maxlength="50"
+                  placeholder="Contohnya, Keluarga"
+              /></label>
+              <label
+                >Ringkasan <span>· Automatik jika kosong</span
+                ><textarea id="summary" maxlength="200" rows="2"></textarea>
+              </label>
+              <strong>Kandungan</strong>
+              <div id="tools">
+                <select class="ql-header" aria-label="Gaya teks">
+                  <option selected>Teks</option>
+                  <option value="2">Subtajuk</option>
+                  <option value="3">Subtajuk kecil</option>
+                </select>
+                <button class="ql-bold" aria-label="Tebal"></button
+                ><button class="ql-italic" aria-label="Italik"></button
+                ><button id="link">Pautan</button
+                ><button id="inline">＋ Gambar</button
+                ><button id="video">＋ YouTube</button>
+              </div>
+              <div id="editor"></div>
+              <p class="hint">
+                Klik gambar atau video dalam teks untuk mengalihnya atau
+                membuangnya.
+              </p>
+              <label
+                >Pautan sumber (pilihan)<input
+                  id="source"
+                  type="url"
+                  maxlength="500"
+                  placeholder="https://"
+              /></label>
+            </div>
+            <aside>
+              <div class="box">
+                <h2>Gambar utama</h2>
+                <img id="cover" alt="Pratonton gambar utama" /><button
+                  id="choose"
+                >
+                  Pilih / muat naik gambar
+                </button>
+                <label
+                  >Teks alternatif<input
+                    id="alt"
+                    maxlength="180"
+                    placeholder="Terangkan gambar" /></label
+                ><button id="suggest">Guna cadangan</button>
+              </div>
+              <div class="box">
+                <div class="flex">
+                  <h2>Semakan SEO</h2>
+                  <strong class="right score" id="score"></strong>
+                </div>
+                <progress max="100" id="meter"></progress>
+                <ul id="checks"></ul>
+                <p class="hint">
+                  Skor panduan ini tidak menjamin kedudukan di Google.
+                </p>
+                <label>Tajuk SEO<input id="seoTitle" maxlength="120" /></label
+                ><label
+                  >Deskripsi SEO<textarea
+                    id="description"
+                    maxlength="240"
+                    rows="4"
+                  ></textarea>
+                </label>
+                <h3>Pratonton carian</h3>
+                <div id="snippet"></div>
+              </div>
+            </aside>
+          </div>
+        </section>
+        <section id="inbox" hidden>
+          <div class="title flex">
+            <h1>Pertanyaan</h1>
+            <button id="excel" class="primary right" disabled>
+              Eksport Excel ↓
+            </button>
+          </div>
+          <div class="flex filters">
+            <input
+              type="search"
+              placeholder="Cari nama, telefon, rujukan atau negeri"
+              id="query"
+              aria-label="Cari pertanyaan"
+            /><select id="status" aria-label="Tapis status">
+              <option value="">Semua status</option>
+              <option>Baharu</option>
+              <option>Dalam tindakan</option>
+              <option>Selesai</option>
+              <option>Belum ditanda</option>
+            </select>
+          </div>
+          <p id="total"></p>
+          <div id="rows"></div>
+        </section>
+        <section id="settings" hidden>
+          <form method="post" id="password" class="box">
+            <h1>Tukar kata laluan</h1>
+            <label
+              >Kata laluan semasa<input
+                name="current"
+                type="password"
+                autocomplete="current-password"
+                required /></label
+            ><label
+              >Kata laluan baharu (minimum 14 aksara)<input
+                name="next"
+                type="password"
+                autocomplete="new-password"
+                required
+                minlength="14"
+                maxlength="128" /></label
+            ><label
+              >Ulang kata laluan baharu<input
+                name="confirm"
+                type="password"
+                autocomplete="new-password"
+                required /></label
+            ><button class="primary">Simpan dan log keluar</button>
+          </form>
+        </section>
+      </div>
+    </main>
+    <dialog id="pop">
+      <div class="flex">
+        <h2 id="caption"></h2>
+        <button id="close" class="right">Tutup ×</button>
+      </div>
+      <div id="content"></div>
+      <p role="alert" id="error"></p>
+    </dialog>
+    <output id="notice" role="status"></output>
+  </body>
+</html>

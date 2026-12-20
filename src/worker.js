@@ -1,4 +1,5 @@
-import { site, editor } from "./site.js";
+import { site } from "./site.js";
+import { adminApi, photo } from "./admin.js";
 const NEGERI = new Set([
   "Johor",
   "Kedah",
@@ -123,6 +124,7 @@ async function mohon(request, env) {
     kategori,
     jenis,
     catatan,
+    status: "Baharu",
     dihantar_pada: new Date().toISOString(),
     negara_ip: request.cf?.country || null,
     ua: bersih(request.headers.get("user-agent"), 200),
@@ -141,44 +143,11 @@ async function mohon(request, env) {
   return json({ ok: true, rujukan });
 }
 
-async function senarai(request, env) {
-  const kunci = request.headers.get("x-admin-key");
-  if (!env.ADMIN_KEY || kunci !== env.ADMIN_KEY)
-    return json({ ok: false, mesej: "Tidak dibenarkan." }, 401);
-  const list = await env.PERMOHONAN.list({ prefix: "mohon:", limit: 1000 });
-  const rows = await Promise.all(
-    list.keys.map(async (k) => JSON.parse(await env.PERMOHONAN.get(k.name))),
-  );
-  rows.sort((a, b) => (a.dihantar_pada < b.dihantar_pada ? 1 : -1));
-  const url = new URL(request.url);
-  if (url.searchParams.get("format") === "csv") {
-    const esc = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-    const head = [
-      "rujukan",
-      "dihantar_pada",
-      "nama",
-      "telefon",
-      "negeri",
-      "kategori",
-      "jenis",
-      "catatan",
-    ];
-    const csv = [head.join(",")]
-      .concat(rows.map((r) => head.map((h) => esc(r[h])).join(",")))
-      .join("\r\n");
-    return new Response("﻿" + csv, {
-      headers: {
-        "content-type": "text/csv; charset=utf-8",
-        "content-disposition": 'attachment; filename="idengar-pertanyaan.csv"',
-      },
-    });
-  }
-  return json({ ok: true, jumlah: rows.length, permohonan: rows });
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (/^\/media\/[a-f0-9-]{36}$/.test(url.pathname))
+      return photo(url.pathname, env);
     if (url.pathname.startsWith("/api/")) {
       if (url.pathname === "/api/health")
         return json({
@@ -186,7 +155,6 @@ export default {
           program: "iDengar",
           masa: new Date().toISOString(),
         });
-      if (url.pathname === "/api/blog") return editor(request, env, json);
       if (url.pathname === "/api/pertanyaan" || url.pathname === "/api/mohon") {
         if (request.method !== "POST")
           return json({ ok: false, mesej: "Gunakan POST." }, 405, {
@@ -198,8 +166,17 @@ export default {
           return json({ ok: false, mesej: "Asal tidak dibenarkan." }, 403);
         return mohon(request, env);
       }
-      if (url.pathname === "/api/senarai") return senarai(request, env);
-      return json({ ok: false, mesej: "Tidak dijumpai." }, 404);
+      try {
+        return await adminApi(request, env, json);
+      } catch {
+        return json(
+          {
+            mesej:
+              "Tindakan tidak dapat disahkan. Semak sambungan dan cuba semula.",
+          },
+          503,
+        );
+      }
     }
     return site(request, env, { NEGERI, KATEGORI, JENIS });
   },

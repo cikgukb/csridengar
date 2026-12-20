@@ -1,13 +1,6 @@
-import { articles, images } from "./blog.js";
-export { editor } from "./blog.js";
+import { articles } from "./blog.js";
+import { esc, img, render, seo, opsFor } from "../public/assets/js/article.js";
 const base = "https://idengar.marhakimgroup.workers.dev";
-const esc = (s) =>
-  String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-const img = (name) => "/assets/img/" + name + ".webp";
 const logo =
   '<a class="logo" href="/"><img width="44" height="44" src="/assets/img/idengar-logo.png" alt="">iDengar</a>';
 const ask =
@@ -70,21 +63,38 @@ ${[
 <input hidden name="laman" autocomplete="off"><label>Soalan anda (pilihan)<textarea name="catatan" maxlength="600" rows="3" placeholder="Elakkan nombor kad pengenalan dan butiran perubatan sulit."></textarea></label>
 <label class="check"><input type="checkbox" name="setuju" required> Saya bersetuju iDengar menyimpan maklumat ini dan menghubungi saya untuk menjawab pertanyaan ini.</label><button class="btn">Hantar pertanyaan →</button><output role="status"></output></form></section></div>`;
 }
-const admin = `<section class="narrow block"><h1>Pengurusan blog iDengar</h1><form id="login" method="post"><label>Kunci pentadbir<input type="password" id="key" required></label><button class="btn">Masuk</button></form>
-<output id="msg" role="status"></output><form hidden id="editor" method="post">
-<label>Pilih artikel<select id="list"></select></label>
-<label>Topik<input required name="topic" maxlength="50"></label><label>Tajuk<input required name="title" maxlength="140"></label><label>Ringkasan untuk Google<textarea required name="summary" maxlength="200"></textarea></label>
-<label>Gambar<select name="image">${choices(images)}</select></label>
-<label>Teks artikel (gunakan ## untuk subtajuk)<textarea name="body" required rows="14" maxlength="30000"></textarea></label><label>Pautan sumber atau Facebook (pilihan)<input type="url" name="source" placeholder="https://" maxlength="500"></label><p>Jika disimpan sebagai draf, artikel tidak lagi dipaparkan kepada umum.</p><div class="actions"><button class="btn">Simpan draf</button><button class="btn" value="publish">Terbitkan</button></div></form></section>`;
 export async function site(request, env, options) {
   const path = new URL(request.url).pathname;
+  if (path === "/assets/panel.html")
+    return Response.redirect(new URL("/admin", request.url), 302);
   if (path.startsWith("/assets/") || path.startsWith("/google"))
     return env.ASSETS.fetch(request);
   if (path === "/robots.txt")
     return new Response(
       "User-agent: *\nDisallow: /api/\nSitemap: " + base + "/sitemap.xml\n",
     );
-  const posts = (await articles(env)).filter((p) => p.published);
+  if (path === "/admin/")
+    return Response.redirect(new URL("/admin", request.url), 301);
+  if (path === "/admin") {
+    const page = await env.ASSETS.fetch(
+      new Request(new URL("/assets/panel.html", request.url)),
+    );
+    return new Response(page.body, {
+      status: page.status,
+      headers: {
+        "Content-Type": "text/html;charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Content-Security-Policy":
+          "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      },
+    });
+  }
+  const posts = (await articles(env))
+    .filter((p) => p.published)
+    .map((p) => ({ ...p, summary: seo(p).summary }))
+    .sort((a, b) => (b.updated || b.date).localeCompare(a.updated || a.date));
   if (path === "/sitemap.xml")
     return new Response(
       `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/blog", ...posts.map((p) => "/blog/" + p.slug)].map((s) => "<url><loc>" + base + s + "</loc></url>").join("")}</urlset>`,
@@ -103,21 +113,10 @@ export async function site(request, env, options) {
       "Baca panduan komunikasi, persediaan ujian pendengaran dan akses untuk individu yang kurang dengar.";
     body = `<section class="wrap block"><div class="tag">Pusat ilmu</div><h1>Blog iDengar</h1>${cards(posts)}</section>`;
   } else if (post) {
-    title = post.title + " | iDengar";
-    desc = post.summary;
-    body = `<article class="narrow block"><a href="/blog">← Blog iDengar</a><p>${esc(post.topic)} · ${post.date}</p><h1>${esc(post.title)}</h1><img src="${img(post.image)}" alt="">${post.body
-      .split(/\n+/)
-      .map((s) =>
-        s.startsWith("## ")
-          ? "<h2>" + esc(s.slice(3)) + "</h2>"
-          : "<p>" + esc(s) + "</p>",
-      )
-      .join(
-        "",
-      )}${post.source ? '<p><a href="' + esc(post.source) + '">Rujukan asal ↗</a></p>' : ""}${ask}</article>`;
-  } else if (path === "/admin") {
-    title = "Pengurusan blog iDengar";
-    body = admin;
+    const meta = seo(post);
+    title = meta.title;
+    desc = meta.description;
+    body = `<article class="narrow block"><a href="/blog">← Blog iDengar</a><p>${esc(post.topic)} · ${post.date}</p><h1>${esc(post.title)}</h1><img src="${img(post.image)}" alt="${esc(post.alt || post.title)}">${render(opsFor(post))}${post.source ? '<p><a href="' + esc(post.source) + '">Rujukan asal ↗</a></p>' : ""}${ask}</article>`;
   } else {
     status = 404;
     title = "Halaman tidak ditemui | iDengar";
@@ -138,6 +137,7 @@ export async function site(request, env, options) {
       ? {
           headline: post.title,
           datePublished: post.date,
+          dateModified: post.updated || post.date,
           author: { "@type": "Organization", name: "iDengar" },
         }
       : {}),
@@ -146,7 +146,7 @@ export async function site(request, env, options) {
     `<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${base + esc(path)}">
 ${path === "/admin" || status === 404 ? '<meta name="robots" content="noindex">' : ""}
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${image}"><meta property="og:url" content="${base + esc(path)}"><meta property="og:type" content="${post ? "article" : "website"}"><script type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script>
-<link rel="icon" href="/assets/img/idengar-logo.png"><link rel="stylesheet" href="/assets/css/style.css?v=4"><script defer src="/assets/js/main.js?v=4"></script></head><body>
+<link rel="icon" href="/assets/img/idengar-logo.png"><link rel="stylesheet" href="/assets/css/style.css?v=5"><script defer src="/assets/js/main.js?v=4"></script></head><body>
 <header class="wrap">${logo}<nav id="nav"><a href="/">Utama</a><a href="/#panduan">Panduan</a><a href="/#tentang">Tentang kami</a><a href="/blog">Blog</a></nav><a class="contact" href="/#pertanyaan">Tanya iDengar ↗</a><button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu">☰</button></header><main>${body}</main>
 <footer class="wrap">${logo}<a href="tel:+60176856270">+60 17-685 6270</a><span>Kuala Lumpur, Malaysia</span></footer></body></html>`,
     {
@@ -155,7 +155,7 @@ ${path === "/admin" || status === 404 ? '<meta name="robots" content="noindex">'
         "content-type": "text/html;charset=utf-8",
         "cache-control": "no-store",
         "Content-Security-Policy":
-          "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+          "default-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       },
     },
   );

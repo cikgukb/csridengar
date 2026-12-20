@@ -457,3 +457,20 @@ article p,
     font-size: 34px;
   }
 }
+article iframe {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border: 0;
+  margin: 20px 0;
+}
+article .inline-image {
+  aspect-ratio: auto;
+  height: auto;
+}
+article em {
+  font-style: italic;
+  color: inherit;
+}
+article a:not(.btn) {
+  text-decoration: underline;
+}

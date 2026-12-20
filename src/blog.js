@@ -76,53 +76,107 @@ const key = "blog:articles:v1";
 export async function articles(env) {
   return (await env.PERMOHONAN.get(key, "json")) ?? initial;
 }
+import { seo, slugify, linkOK } from "../public/assets/js/article.js";
+const validImage = (n) =>
+  typeof n === "string" && (images.includes(n) || /^[a-f0-9-]{36}$/.test(n));
+function normalize(op) {
+  const v = op.insert,
+    a = op.attributes || {},
+    attributes = {};
+  if (typeof v === "string") {
+    if (a.bold) attributes.bold = true;
+    if (a.italic) attributes.italic = true;
+    if ([2, 3].includes(a.header)) attributes.header = a.header;
+    if (a.link) {
+      if (!linkOK(a.link)) throw Error();
+      attributes.link = a.link;
+    }
+    return Object.keys(attributes).length
+      ? { insert: v, attributes }
+      : { insert: v };
+  }
+  if (typeof v.youtube === "string" && /^[\w-]{11}$/.test(v.youtube))
+    return { insert: { youtube: v.youtube } };
+  if (validImage(v.photo?.name))
+    return {
+      insert: {
+        photo: {
+          name: v.photo.name,
+          alt: String(v.photo.alt || "")
+            .trim()
+            .slice(0, 180),
+        },
+      },
+    };
+  throw Error();
+}
 export async function editor(req, env, json) {
-  if (!env.ADMIN_KEY || req.headers.get("x-admin-key") !== env.ADMIN_KEY)
-    return json({ mesej: "Kunci pentadbir tidak sah." }, 401);
   const posts = await articles(env);
   if (req.method === "GET") return json(posts);
-  if (req.method !== "POST") return json({}, 405);
-  const data = await req.json().catch(() => null);
+  const d = await req.json().catch(() => null);
   const bad = () =>
-    json({ mesej: "Semak tajuk, pautan sumber dan kandungan artikel." }, 422);
+    json({ mesej: "Semak tajuk, kandungan, gambar dan pautan artikel." }, 422);
   if (
-    !data ||
-    typeof data.published !== "boolean" ||
-    !images.includes(data.image)
+    !d ||
+    typeof d.published !== "boolean" ||
+    !Array.isArray(d.ops) ||
+    d.ops.length > 4000 ||
+    JSON.stringify(d.ops).length > 160000
   )
     return bad();
-  const post = { image: data.image, published: data.published };
-  for (const [name, max] of Object.entries({
-    topic: 50,
+  const p = { published: d.published };
+  try {
+    p.ops = d.ops.map(normalize);
+  } catch {
+    return bad();
+  }
+  for (const [k, n] of Object.entries({
     title: 140,
+    topic: 50,
     summary: 200,
-    body: 30000,
+    alt: 180,
+    seoTitle: 120,
+    description: 240,
     source: 500,
   })) {
-    const value = typeof data[name] === "string" ? data[name].trim() : "";
-    if ((!value && name !== "source") || value.length > max) return bad();
-    post[name] = value;
+    p[k] = typeof d[k] === "string" ? d[k].trim() : "";
+    if (p[k].length > n) return bad();
   }
-  if (
-    post.source &&
-    (!URL.canParse(post.source) || new URL(post.source).protocol !== "https:")
-  )
+  if (!p.title || (p.source && !linkOK(p.source)) || !validImage(d.image))
     return bad();
-  const old = posts.find((p) => p.slug === data.slug);
-  if (data.slug && !old) return bad();
-  post.slug =
-    old?.slug ||
-    post.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .slice(0, 85)
-      .replace(/^-|-$/g, "");
-  if (!post.slug || (!old && posts.some((p) => p.slug === post.slug)))
+  p.image = d.image;
+  const old = posts.find((x) => x.slug === d.slug);
+  if ((d.slug && !old) || (old?.revision || "") !== (d.revision || ""))
+    return json(
+      {
+        mesej:
+          "Terdapat perubahan lain. Salin suntingan dan muat semula halaman.",
+      },
+      409,
+    );
+  p.slug = old?.slug || slugify(p.title);
+  if (!p.slug || (!old && posts.some((x) => x.slug === p.slug)))
     return json({ mesej: "Gunakan tajuk unik dengan huruf atau angka." }, 409);
-  post.date =
+  const meta = seo(p);
+  if (p.published && (!meta.text || !p.topic)) return bad();
+  p.date =
     old?.date ||
-    (post.published ? new Date().toISOString().slice(0, 10) : null);
-  const next = [post, ...posts.filter((p) => p !== old)];
-  await env.PERMOHONAN.put(key, JSON.stringify(next));
+    (p.published
+      ? new Date(Date.now() + 28800000).toISOString().slice(0, 10)
+      : null);
+  p.updated = new Date().toISOString();
+  const record = old?.published && !p.published ? { ...old, draft: p } : p;
+  record.revision = crypto.randomUUID();
+  const next =
+    old?.published && !p.published
+      ? posts.map((x) => (x === old ? record : x))
+      : [record, ...posts.filter((x) => x !== old)];
+  const data = JSON.stringify(next);
+  if (new TextEncoder().encode(data).length > 23000000)
+    return json(
+      { mesej: "Ruang artikel hampir penuh. Hubungi pentadbir teknikal." },
+      413,
+    );
+  await env.PERMOHONAN.put(key, data);
   return json(next);
 }
